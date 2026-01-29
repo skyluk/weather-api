@@ -7,23 +7,14 @@ import (
 
 	"github.com/julienschmidt/httprouter"
 
-	"github.com/skyluk/forecast-api/internal/adapters/weather"
+	"github.com/skyluk/forecast-api/internal/appcontext"
 	"github.com/skyluk/forecast-api/internal/server"
 )
 
-const (
-	// Base URL for the weather API.
-	// NOTE this would normally come from the application's configuration, not hard-coded like this.
-	defaultBaseWeatherUrl = "https://api.weather.gov"
-)
-
 func main() {
-	weatherAdapter, err := weather.NewWeatherAdapter(defaultBaseWeatherUrl)
-	if err != nil {
-		log.Fatalf("Error initializing weather adapter: %v", err)
-	}
+	appCtx := appcontext.GetAppContext()
 
-	srv, err := server.NewApiServer(weatherAdapter)
+	srv, err := server.NewApiServer(appCtx.GetWeatherAdapter())
 	if err != nil {
 		log.Fatalf("Erorr initializing api server: %v", err)
 	}
@@ -37,5 +28,7 @@ func main() {
 
 	// NOTE if this was a production system, this would be initialized
 	// using http.ListenAndServeTLS() or proxied via a webserver.
-	http.ListenAndServe(":8080", router)
+	if err := http.ListenAndServe(":8080", router); err != nil {
+		appCtx.GetLogger().Fatalf("Error starting http server: %v", err)
+	}
 }

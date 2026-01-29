@@ -1,34 +1,41 @@
 package weather
 
 import (
+	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"net/http"
 
 	"github.com/skyluk/forecast-api/internal/models"
+	"github.com/skyluk/forecast-api/internal/util"
 )
 
 const (
 	pointPath = "/points/%f,%f"
 )
 
-// WeatherAdapter interface specification
-type WeatherAdapter interface {
-	GetForecast(models.Point) (*models.SimpleForecast, error)
-}
-
 type weatherAdapter struct {
-	baseUrl string
+	baseUrl    string
+	httpClient *http.Client
 }
 
 // NewWeatherAdapter creates a new weather adapter.
-func NewWeatherAdapter(baseUrl string) (WeatherAdapter, error) {
+func NewWeatherAdapter(_ context.Context, baseUrl string) (WeatherAdapter, error) {
 	if baseUrl == "" {
 		return nil, fmt.Errorf("baseUrl must not be empty")
 	}
 
+	client, err := util.NewHttpClient(util.WithTLSConfig(&tls.Config{
+		InsecureSkipVerify: false,
+	}))
+	if err != nil {
+		return nil, fmt.Errorf("Error creating http client: %v", err)
+	}
+
 	return &weatherAdapter{
-		baseUrl: baseUrl,
+		baseUrl:    baseUrl,
+		httpClient: client,
 	}, nil
 }
 
@@ -58,7 +65,7 @@ func (w *weatherAdapter) getPointDetails(point models.Point) (*models.WSPointRes
 	// build the formatted path for requesting lat/lon details
 	urlPath := fmt.Sprintf(pointPath, point.Latitude, point.Longitude)
 
-	resp, err := http.Get(fmt.Sprintf("%s%s", w.baseUrl, urlPath))
+	resp, err := w.httpClient.Get(fmt.Sprintf("%s%s", w.baseUrl, urlPath))
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +98,7 @@ func (w *weatherAdapter) getForecastDetails(pointResp *models.WSPointResponse) (
 		return nil, fmt.Errorf("Forecast URL empty")
 	}
 
-	resp, err := http.Get(pointResp.Properties.Forecast)
+	resp, err := w.httpClient.Get(pointResp.Properties.Forecast)
 	if err != nil {
 		return nil, err
 	}

@@ -1,0 +1,4 @@
+all: false
+filename: 'mock_{{.InterfaceName}}.go'
+packages:
+  github.com/skyluk/forecast-api/internal/adapters/weather:
